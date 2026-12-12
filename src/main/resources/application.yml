@@ -1,0 +1,9 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: order-aggregator-service
+
+order-system:
+  base-url: http://localhost:8083
