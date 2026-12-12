@@ -1,7 +1,14 @@
 package com.company.orderaggregator.dto.response;
 
+import lombok.*;
+
 import java.time.LocalDateTime;
 
+@Getter
+@Setter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class CustomerResponse {
     private Long id;
     private String fullName;

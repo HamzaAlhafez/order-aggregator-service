@@ -4,11 +4,15 @@ import com.company.orderaggregator.dto.request.CreateCustomerRequest;
 import com.company.orderaggregator.dto.request.CreateOrderRequest;
 import com.company.orderaggregator.dto.request.UpdateOrderStatusRequest;
 import com.company.orderaggregator.dto.response.CustomerResponse;
+import com.company.orderaggregator.dto.response.ErrorResponse;
 import com.company.orderaggregator.dto.response.OrderResponse;
+import com.company.orderaggregator.exception.DownstreamServiceException;
 import lombok.RequiredArgsConstructor;
-import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Component;
+import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Mono;
 
 import java.util.List;
 
@@ -23,6 +27,7 @@ public class OrderSystemClient {
                 .uri("/internal/customers")
                 .bodyValue(request)
                 .retrieve()
+                .onStatus(HttpStatusCode::isError, this::mapErrorResponse)
                 .bodyToMono(CustomerResponse.class)
                 .block();
     }
@@ -32,6 +37,7 @@ public class OrderSystemClient {
                 .uri("/internal/orders")
                 .bodyValue(request)
                 .retrieve()
+                .onStatus(HttpStatusCode::isError, this::mapErrorResponse)
                 .bodyToMono(OrderResponse.class)
                 .block();
     }
@@ -40,7 +46,9 @@ public class OrderSystemClient {
         return orderSystemWebClient.get()
                 .uri("/internal/customers/{customerId}/orders", customerId)
                 .retrieve()
-                .bodyToMono(new ParameterizedTypeReference<List<OrderResponse>>() {})
+                .onStatus(HttpStatusCode::isError, this::mapErrorResponse)
+                .bodyToFlux(OrderResponse.class)
+                .collectList()
                 .block();
     }
 
@@ -49,7 +57,18 @@ public class OrderSystemClient {
                 .uri("/internal/orders/{orderId}/status", orderId)
                 .bodyValue(request)
                 .retrieve()
+                .onStatus(HttpStatusCode::isError, this::mapErrorResponse)
                 .bodyToMono(OrderResponse.class)
                 .block();
+    }
+
+    private Mono<? extends Throwable> mapErrorResponse(ClientResponse clientResponse) {
+        return clientResponse.bodyToMono(ErrorResponse.class)
+                .defaultIfEmpty(ErrorResponse.builder()
+                        .message("Downstream service returned status " + clientResponse.statusCode().value())
+                        .build())
+                .flatMap(errorBody -> Mono.error(
+                        new DownstreamServiceException(clientResponse.statusCode(), errorBody.getMessage())
+                ));
     }
 }

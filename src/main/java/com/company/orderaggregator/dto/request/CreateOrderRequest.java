@@ -1,9 +1,15 @@
 package com.company.orderaggregator.dto.request;
 
 import jakarta.validation.constraints.*;
+import lombok.*;
 
 import java.math.BigDecimal;
 
+@Getter
+@Setter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class CreateOrderRequest {
     @NotNull(message = "Customer ID is required")
     private Long customerId;
